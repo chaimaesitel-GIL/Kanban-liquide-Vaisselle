@@ -1,0 +1,564 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kanban - Fabrication Liquide Vaisselle</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .stats {
+            display: flex;
+            gap: 15px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .kanban-board {
+            display: flex;
+            gap: 20px;
+            overflow-x: auto;
+            padding-bottom: 20px;
+        }
+
+        .kanban-column {
+            background: white;
+            border-radius: 10px;
+            min-width: 300px;
+            flex-shrink: 0;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            max-height: 80vh;
+        }
+
+        .column-header {
+            padding: 18px;
+            border-radius: 10px 10px 0 0;
+            font-weight: bold;
+            font-size: 16px;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .preparation { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .melange { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
+        .controle { background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); color: #333; }
+        .conditionnement { background: linear-gradient(135deg, #30cfd0 0%, #330867 100%); }
+        .expedition { background: linear-gradient(135deg, #ff9a56 0%, #ff6a00 100%); }
+
+        .task-count {
+            background: rgba(255, 255, 255, 0.3);
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .column-tasks {
+            padding: 15px;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .task-card {
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 12px;
+            cursor: move;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .task-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            border-color: #667eea;
+        }
+
+        .task-card.dragging {
+            opacity: 0.5;
+            transform: rotate(5deg);
+        }
+
+        .task-card.drag-over {
+            border-color: #667eea;
+            background: #e7e9fc;
+        }
+
+        .task-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .task-description {
+            color: #666;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .task-icon {
+            font-size: 16px;
+        }
+
+        .add-task-btn {
+            margin: 0 15px 15px 15px;
+            padding: 10px;
+            background: #f0f0f0;
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            color: #666;
+            cursor: pointer;
+            text-align: center;
+            font-size: 13px;
+            transition: all 0.3s ease;
+        }
+
+        .add-task-btn:hover {
+            background: #e0e0e0;
+            border-color: #999;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-content h2 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            flex: 1;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #e9ecef;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+
+        .delete-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #ff4444;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            font-size: 14px;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .task-card:hover .delete-btn {
+            display: flex;
+        }
+
+        .delete-btn:hover {
+            background: #cc0000;
+        }
+
+        @media (max-width: 768px) {
+            .kanban-board {
+                flex-direction: column;
+            }
+            
+            .kanban-column {
+                min-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧴 Kanban - Fabrication de Liquide Vaisselle</h1>
+            <p>Gestion du processus de production industrielle</p>
+            <div class="stats">
+                <div class="stat-card">⏱️ Durée totale: 4-6 heures</div>
+                <div class="stat-card">🌡️ Température: 20-25°C</div>
+                <div class="stat-card">🏭 Capacité: 500-5000L</div>
+                <div class="stat-card" id="totalTasks">📋 Total tâches: 18</div>
+            </div>
+        </div>
+
+        <div class="kanban-board" id="kanbanBoard">
+            <!-- Les colonnes seront générées par JavaScript -->
+        </div>
+    </div>
+
+    <div class="modal" id="taskModal">
+        <div class="modal-content">
+            <h2>➕ Ajouter une nouvelle tâche</h2>
+            <div class="form-group">
+                <label for="taskTitle">Titre de la tâche</label>
+                <input type="text" id="taskTitle" placeholder="Ex: Préparation du réacteur">
+            </div>
+            <div class="form-group">
+                <label for="taskDescription">Description</label>
+                <textarea id="taskDescription" placeholder="Décrivez la tâche..."></textarea>
+            </div>
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" onclick="closeModal()">Annuler</button>
+                <button class="btn btn-primary" onclick="addTask()">Ajouter</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Données initiales du Kanban
+        const kanbanData = {
+            preparation: {
+                title: 'Préparation',
+                class: 'preparation',
+                tasks: [
+                    { id: 1, title: '📦 Réception des matières premières', desc: 'Tensioactifs, agents moussants, parfums, colorants' },
+                    { id: 2, title: '🔍 Contrôle qualité MP', desc: 'Vérification conformité et certificats d\'analyse' },
+                    { id: 3, title: '⚖️ Pesée des ingrédients', desc: 'Dosage précis selon formule de production' }
+                ]
+            },
+            melange: {
+                title: 'Mélange',
+                class: 'melange',
+                tasks: [
+                    { id: 4, title: '🧹 Préparation du réacteur', desc: 'Nettoyage et désinfection de la cuve' },
+                    { id: 5, title: '💧 Ajout eau déminéralisée', desc: 'Base du mélange - température contrôlée' },
+                    { id: 6, title: '🌊 Incorporation tensioactifs', desc: 'Ajout progressif sous agitation constante' },
+                    { id: 7, title: '✨ Ajout additifs', desc: 'Parfum, colorant, conservateurs, épaississants' }
+                ]
+            },
+            controle: {
+                title: 'Contrôle Qualité',
+                class: 'controle',
+                tasks: [
+                    { id: 8, title: '🧪 Test pH', desc: 'Ajustement entre 6-8 pour la peau' },
+                    { id: 9, title: '🌀 Test viscosité', desc: 'Vérification de la consistance du produit' },
+                    { id: 10, title: '🍽️ Test pouvoir dégraissant', desc: 'Efficacité de lavage sur vaisselle sale' },
+                    { id: 11, title: '🫧 Test stabilité mousse', desc: 'Volume et tenue de la mousse' }
+                ]
+            },
+            conditionnement: {
+                title: 'Conditionnement',
+                class: 'conditionnement',
+                tasks: [
+                    { id: 12, title: '🏺 Remplissage flacons', desc: 'Machine de conditionnement automatique' },
+                    { id: 13, title: '🔒 Bouchonnage', desc: 'Pose des bouchons et pompes doseuses' },
+                    { id: 14, title: '🏷️ Étiquetage', desc: 'Application étiquettes et numéro de lot' },
+                    { id: 15, title: '📦 Emballage cartons', desc: 'Mise en cartons par lots de production' }
+                ]
+            },
+            expedition: {
+                title: 'Expédition',
+                class: 'expedition',
+                tasks: [
+                    { id: 16, title: '🏪 Stockage produits finis', desc: 'Entreposage avant livraison clients' },
+                    { id: 17, title: '📋 Préparation commandes', desc: 'Picking et vérification des quantités' },
+                    { id: 18, title: '🚚 Chargement', desc: 'Expédition vers clients et distributeurs' }
+                ]
+            }
+        };
+
+        let currentColumn = null;
+        let draggedElement = null;
+
+        // Initialisation du Kanban
+        function initKanban() {
+            const board = document.getElementById('kanbanBoard');
+            board.innerHTML = '';
+
+            for (const [key, column] of Object.entries(kanbanData)) {
+                const columnDiv = createColumn(key, column);
+                board.appendChild(columnDiv);
+            }
+
+            updateTaskCount();
+        }
+
+        // Créer une colonne
+        function createColumn(key, column) {
+            const columnDiv = document.createElement('div');
+            columnDiv.className = 'kanban-column';
+            columnDiv.setAttribute('data-column', key);
+
+            columnDiv.innerHTML = `
+                <div class="column-header ${column.class}">
+                    <span>${column.title}</span>
+                    <span class="task-count">${column.tasks.length}</span>
+                </div>
+                <div class="column-tasks" id="${key}-tasks">
+                    ${column.tasks.map(task => createTaskHTML(task)).join('')}
+                </div>
+                <div class="add-task-btn" onclick="openModal('${key}')">
+                    ➕ Ajouter une tâche
+                </div>
+            `;
+
+            // Ajouter les événements de drag and drop
+            const tasksContainer = columnDiv.querySelector('.column-tasks');
+            tasksContainer.addEventListener('dragover', handleDragOver);
+            tasksContainer.addEventListener('drop', (e) => handleDrop(e, key));
+
+            return columnDiv;
+        }
+
+        // Créer le HTML d'une tâche
+        function createTaskHTML(task) {
+            return `
+                <div class="task-card" draggable="true" data-id="${task.id}" 
+                     ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)">
+                    <button class="delete-btn" onclick="deleteTask(${task.id}, event)">×</button>
+                    <div class="task-title">${task.title}</div>
+                    <div class="task-description">${task.desc}</div>
+                </div>
+            `;
+        }
+
+        // Gestion du drag and drop
+        function handleDragStart(e) {
+            draggedElement = e.target;
+            e.target.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleDragEnd(e) {
+            e.target.classList.remove('dragging');
+            draggedElement = null;
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+        }
+
+        function handleDrop(e, targetColumn) {
+            e.preventDefault();
+            
+            if (!draggedElement) return;
+
+            const taskId = parseInt(draggedElement.getAttribute('data-id'));
+            const sourceColumn = findTaskColumn(taskId);
+
+            if (sourceColumn && sourceColumn !== targetColumn) {
+                // Trouver et supprimer la tâche de la colonne source
+                const taskIndex = kanbanData[sourceColumn].tasks.findIndex(t => t.id === taskId);
+                const task = kanbanData[sourceColumn].tasks.splice(taskIndex, 1)[0];
+
+                // Ajouter la tâche à la colonne cible
+                kanbanData[targetColumn].tasks.push(task);
+
+                // Rafraîchir l'affichage
+                initKanban();
+            }
+        }
+
+        // Trouver la colonne d'une tâche
+        function findTaskColumn(taskId) {
+            for (const [key, column] of Object.entries(kanbanData)) {
+                if (column.tasks.some(t => t.id === taskId)) {
+                    return key;
+                }
+            }
+            return null;
+        }
+
+        // Modal
+        function openModal(column) {
+            currentColumn = column;
+            document.getElementById('taskModal').classList.add('active');
+            document.getElementById('taskTitle').value = '';
+            document.getElementById('taskDescription').value = '';
+        }
+
+        function closeModal() {
+            document.getElementById('taskModal').classList.remove('active');
+            currentColumn = null;
+        }
+
+        // Ajouter une tâche
+        function addTask() {
+            const title = document.getElementById('taskTitle').value.trim();
+            const description = document.getElementById('taskDescription').value.trim();
+
+            if (!title) {
+                alert('Veuillez entrer un titre pour la tâche');
+                return;
+            }
+
+            const newTask = {
+                id: Date.now(),
+                title: title,
+                desc: description || 'Pas de description'
+            };
+
+            kanbanData[currentColumn].tasks.push(newTask);
+            initKanban();
+            closeModal();
+        }
+
+        // Supprimer une tâche
+        function deleteTask(taskId, event) {
+            event.stopPropagation();
+            
+            if (!confirm('Voulez-vous vraiment supprimer cette tâche ?')) {
+                return;
+            }
+
+            const column = findTaskColumn(taskId);
+            if (column) {
+                kanbanData[column].tasks = kanbanData[column].tasks.filter(t => t.id !== taskId);
+                initKanban();
+            }
+        }
+
+        // Mettre à jour le compteur total
+        function updateTaskCount() {
+            const total = Object.values(kanbanData).reduce((sum, col) => sum + col.tasks.length, 0);
+            document.getElementById('totalTasks').textContent = `📋 Total tâches: ${total}`;
+        }
+
+        // Fermer le modal en cliquant en dehors
+        document.getElementById('taskModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeModal();
+            }
+        });
+
+        // Initialiser au chargement
+        initKanban();
+    </script>
+</body>
+</html>
